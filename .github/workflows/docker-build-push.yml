@@ -8,10 +8,13 @@ jobs:
   build:
     if: github.event.issue.pull_request != null && startsWith(github.event.comment.body, 'build')
     runs-on: ubuntu-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
     permissions:
       contents: read
       packages: write
       pull-requests: read
+      issues: write
 
     steps:
       - name: React to comment
