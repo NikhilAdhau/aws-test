@@ -1,6 +1,6 @@
 import os
+import socket
 import time
-import uuid
 import logging
 from datetime import datetime, timezone
 
@@ -12,6 +12,8 @@ log = logging.getLogger(__name__)
 
 TABLE_NAME = os.environ.get("TABLE_NAME", "test-data")
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
+# POD_NAME is injected by the Kubernetes downward API (see k8s/deployment.yaml).
+POD_NAME = os.environ.get("POD_NAME", socket.gethostname())
 
 
 def get_table():
@@ -25,8 +27,14 @@ def get_table():
             log.info("Creating table '%s'...", TABLE_NAME)
             table = dynamodb.create_table(
                 TableName=TABLE_NAME,
-                KeySchema=[{"AttributeName": "id", "KeyType": "HASH"}],
-                AttributeDefinitions=[{"AttributeName": "id", "AttributeType": "S"}],
+                KeySchema=[
+                    {"AttributeName": "pod_id", "KeyType": "HASH"},
+                    {"AttributeName": "timestamp", "KeyType": "RANGE"},
+                ],
+                AttributeDefinitions=[
+                    {"AttributeName": "pod_id", "AttributeType": "S"},
+                    {"AttributeName": "timestamp", "AttributeType": "S"},
+                ],
                 BillingMode="PAY_PER_REQUEST",
             )
             table.wait_until_exists()
@@ -42,12 +50,12 @@ def main():
     while True:
         counter += 1
         item = {
-            "id": str(uuid.uuid4()),
+            "pod_id": POD_NAME,
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "counter": counter,
         }
         table.put_item(Item=item)
-        log.info("Wrote item #%d: %s", counter, item["id"])
+        log.info("Wrote item #%d from pod '%s'", counter, POD_NAME)
         time.sleep(60)
 
 

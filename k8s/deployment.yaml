@@ -1,0 +1,65 @@
+# Deploy the DynamoDB writer application to EKS.
+#
+# Before applying, fill in the two placeholders marked with <REPLACE:...>:
+#
+#   IRSA role ARN:
+#     terraform -chdir=../terraform-composition output -json irsa \
+#       | jq -r '.value.dynamo_writer_role_arn'
+#
+#   Docker image (built by .github/workflows/docker-build-push.yml):
+#     ghcr.io/<your-github-org>/aws-test:latest
+#
+# Apply with:
+#   aws eks update-kubeconfig --region us-east-1 --name myapp-test
+#   kubectl apply -f k8s/deployment.yaml
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dynamo-writer
+  namespace: default
+  annotations:
+    # Paste the ARN from: terraform output -json irsa | jq -r '.value.dynamo_writer_role_arn'
+    eks.amazonaws.com/role-arn: "<REPLACE: IRSA_ROLE_ARN>"
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dynamo-writer
+  namespace: default
+  labels:
+    app: dynamo-writer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dynamo-writer
+  template:
+    metadata:
+      labels:
+        app: dynamo-writer
+    spec:
+      serviceAccountName: dynamo-writer
+      containers:
+        - name: dynamo-writer
+          # Replace with your GHCR image, e.g. ghcr.io/my-org/aws-test:latest
+          image: "<REPLACE: ghcr.io/YOUR_GITHUB_ORG/aws-test:latest>"
+          imagePullPolicy: Always
+          env:
+            - name: TABLE_NAME
+              value: "myapp-test"          # matches terraform project=myapp env=test
+            - name: AWS_REGION
+              value: "us-east-1"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name  # injected by Kubernetes downward API
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "100m"
+              memory: "128Mi"
