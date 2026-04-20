@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import boto3
 from botocore.exceptions import ClientError
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [writer] %(message)s")
 log = logging.getLogger(__name__)
 
 TABLE_NAME = os.environ.get("TABLE_NAME", "test-data")
